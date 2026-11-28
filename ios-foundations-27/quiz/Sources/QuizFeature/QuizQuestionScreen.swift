@@ -2,6 +2,7 @@ import SwiftUI
 
 struct QuizQuestionScreen: View {
     @Binding var quizMachine: QuizListMachine.QuizMachine
+    @State private var textAnswer = ""
 
     var body: some View {
         ScrollView {
@@ -22,19 +23,32 @@ struct QuizQuestionScreen: View {
                         .bold()
                         .accessibilityAddTraits(.isHeader)
 
-                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())]) {
-                        ForEach(question.answers.indices, id: \.self) { answerIndex in
-                            let answer = question.answers[answerIndex]
-                            Button {
-                                quizMachine = quizMachine.transition(
-                                    .answerSubmitted(questionIndex: questionIndex, answer: answer)
-                                )
-                            } label: {
-                                Text(answer)
-                                    .foregroundStyle(.primary)
-                                    .frame(maxWidth: .infinity)
-                                    .padding()
-                                    .border(.primary, width: 2)
+                    switch question.answerType {
+                    case .textEntry:
+                        TextField("Your answer", text: $textAnswer)
+                            .textFieldStyle(.roundedBorder)
+                        Button("Submit Answer") {
+                            quizMachine = quizMachine.transition(
+                                .answerSubmitted(questionIndex: questionIndex, answer: textAnswer)
+                            )
+                            textAnswer = ""
+                        }
+                        .disabled(textAnswer.allSatisfy(\.isWhitespace))
+                    case .multipleChoice, .trueFalse:
+                        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())]) {
+                            ForEach(question.answers.indices, id: \.self) { answerIndex in
+                                let answer = question.answers[answerIndex]
+                                Button {
+                                    quizMachine = quizMachine.transition(
+                                        .answerSubmitted(questionIndex: questionIndex, answer: answer)
+                                    )
+                                } label: {
+                                    Text(answer)
+                                        .foregroundStyle(.primary)
+                                        .frame(maxWidth: .infinity)
+                                        .padding()
+                                        .border(.primary, width: 2)
+                                }
                             }
                         }
                     }
@@ -50,17 +64,24 @@ struct QuizQuestionScreen: View {
 }
 
 #Preview("Question") {
+    @Previewable @State var quizMachine = QuizListMachine.QuizMachine(quiz: .init(
+        id: "planets",
+        title: "Planets",
+        imageName: "planets-quiz",
+        questions: [.init(
+            answerType: .multipleChoice,
+            questionText: "Which planet is closest to the Sun?",
+            answers: ["Venus", "Mercury", "Earth", "Pluto"],
+            correctAnswer: "Mercury"
+        ), .init(
+            answerType: .textEntry,
+            questionText: "What is the largest planet in our solar system?",
+            answers: [],
+            correctAnswer: "Jupiter"
+        )]
+    ))
     NavigationStack {
-        QuizQuestionScreen(quizMachine: .constant(.init(quiz: .init(
-            id: "planets",
-            title: "Planets",
-            imageName: "planets-quiz",
-            questions: [.init(
-                questionText: "Which planet is closest to the Sun?",
-                answers: ["Venus", "Mercury", "Earth", "Pluto"],
-                correctAnswer: "Mercury"
-            )]
-        ))))
+        QuizQuestionScreen(quizMachine: $quizMachine)
     }
 }
 
